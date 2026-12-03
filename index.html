@@ -44,6 +44,10 @@
   .saved-notes-edit:hover { background:#eef4ff; }
   .saved-notes-remove:hover { background:#fff1f1; }
   .saved-notes-note { margin:10px 0 0; }
+  .have-all-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:20px; padding:12px; border:1px dashed var(--line); border-radius:10px; }
+  .have-all-row .hint { margin:0; }
+  button.have-all { flex:none; min-height:44px; padding:9px 16px; border:0; border-radius:9px; background:#25d366; color:#fff; font:inherit; font-weight:700; cursor:pointer; }
+  button.have-all:hover { background:#1ebe5a; }
   .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   input[type="hidden"] { display:none; }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
@@ -118,6 +122,11 @@
       <option value="12:30 PM">12:30 PM</option>
       <option value="1:00 PM">1:00 PM</option>
     </select>
+
+    <div class="have-all-row">
+      <button class="have-all" id="haveAll" type="submit">Tengo todo</button>
+      <p class="hint">¿Ya tienes todo el equipo? Toca aquí para enviar tu solicitud por WhatsApp sin escoger equipo.</p>
+    </div>
 
     <div class="row">
       <div>
@@ -520,11 +529,21 @@
   notesPickers.forEach(renderPicker);
   renderSavedNotes();
 
+  let haveAllClicked = false;
+  $('haveAll').addEventListener('click', () => { haveAllClicked = true; });
+  $('go').addEventListener('click', () => { haveAllClicked = false; });
+
   $('f').addEventListener('submit', event => {
     event.preventDefault();
+    const haveAll = haveAllClicked || (event.submitter && event.submitter.id === 'haveAll');
+    haveAllClicked = false;
     updateDateBoundary();
     if (!dateInput.value || !validateDateInput()) {
       dateInput.reportValidity();
+      return;
+    }
+    if (haveAll) {
+      sendWhatsApp('Equipo: El cliente tiene todo el equipo necesario.');
       return;
     }
     const currentSelection = notesPickers.some(picker => chosenOption(picker));
@@ -535,6 +554,10 @@
       saveNotesButton.focus();
       return;
     }
+    sendWhatsApp(`Items and quantities:\n${savedNotes.length ? savedNotes.map(note => `- ${note.label}${note.detail ? ` ${note.detail}` : ''} × ${note.quantityValue}`).join('\n') : 'None'}`);
+  });
+
+  function sendWhatsApp(equipmentLine) {
     const data = Object.fromEntries(new FormData($('f')));
     const [year, month, day] = data.date.split('-').map(Number);
     const requestedDate = new Intl.DateTimeFormat(undefined, {
@@ -549,12 +572,12 @@
       `Service: ${$('service').selectedOptions[0].textContent}`,
       `Requested date: ${requestedDate}`,
       `Requested time: ${data.time}`,
-      `Items and quantities:\n${savedNotes.length ? savedNotes.map(note => `- ${note.label}${note.detail ? ` ${note.detail}` : ''} × ${note.quantityValue}`).join('\n') : 'None'}`
+      equipmentLine
     ].join('\n');
 
     const whatsappUrl = 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(message);
     window.location.assign(whatsappUrl);
-  });
+  }
 </script>
 </body>
 </html>
